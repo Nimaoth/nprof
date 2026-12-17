@@ -178,7 +178,7 @@ proc runTests() =
 
 proc runDemo() =
   createDir("bin")
-  runCommand("nim c -d:release --hints:off --path:src" &
+  runCommand("nim c -d:release --hints:off --path:src --path:" & nuigiSrc &
     " " & passthroughArgs &
     " --out:bin/demo-recorder.exe tools/demo_recorder.nim")
 

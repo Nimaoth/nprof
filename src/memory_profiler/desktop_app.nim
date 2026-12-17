@@ -10,6 +10,8 @@ import memory_profiler/[charts, chrome_trace_event_source,
   event_file_format, event_source, file_event_source, formatting,
   perf_charts, perf_event_source, perf_file_event_source, perf_file_format,
   perf_session, profile_session, profiling, session_discovery, app_icon]
+when defined(emscripten):
+  import memory_profiler/demo_data
 
 include nuigi/util/compat2
 
@@ -407,6 +409,12 @@ proc runDesktopApp*(sessionsDir = defaultSessionsDir()) =
     appState = AppState(sessionsDirs: @[])
   try:
     onRaiseQuit(createDir(path(sessionsDir)))
+    when defined(emscripten):
+      # The browser has no recordings on disk, so ship generated demos.
+      writeMemoryDemo(sessionsDir / "memory-demo" & eventFileExtension,
+        false, 20.0)
+      writePerfDemo(sessionsDir / "perf-demo" & perfFileExtension,
+        false, 20.0)
     assumeSyncBlock:
       if not appState.sessionsDirs.addSessionDirectory(sessionsDir):
         quit "Cannot add sessions directory " & sessionsDir
