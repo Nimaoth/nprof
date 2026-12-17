@@ -1,0 +1,99 @@
+name: Build nprof (wasm) and deploy to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    name: Build nprof (wasm) on Windows
+    runs-on: windows-2022
+    steps:
+      # build.nim expects the Nuigi checkout next to the project (../nuigi).
+      - name: Checkout nprof
+        uses: actions/checkout@v4.1.7
+        with:
+          path: nprof
+
+      - name: Checkout Nuigi
+        uses: actions/checkout@v4.1.7
+        with:
+          repository: Nimaoth/nuigi
+          path: nuigi
+
+      - name: Install Nim (nightly)
+        uses: iffy/install-nim@v5
+        with:
+          version: nightly:https://github.com/nim-lang/nightlies/releases/tag/2025-10-31-version-2-2-ab00c56904e3126ad826bb520d243513a139436a
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Cache emsdk and SDL3 wasm build
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            nuigi/emsdk
+            nuigi/vendor/SDL
+            nuigi/build/sdl3_wasm
+          key: ${{ runner.os }}-nprof-wasm-deps-${{ hashFiles('nuigi/build.nim') }}-1
+
+      - name: Download emscripten
+        if: ${{ steps.cache.outputs.cache-hit != 'true' }}
+        run: git clone https://github.com/emscripten-core/emsdk.git nuigi/emsdk
+
+      - name: Install emscripten
+        run: |
+          ./nuigi/emsdk/emsdk.ps1 install 4.0.10
+          ./nuigi/emsdk/emsdk.ps1 activate 4.0.10
+
+      - name: Install Ninja (used by the SDL3 wasm build)
+        run: python -m pip install ninja
+
+      - name: Compile Nuigi build tool
+        working-directory: nuigi
+        run: nim c -o:build.exe build.nim
+
+      - name: Build SDL3 for wasm
+        if: ${{ steps.cache.outputs.cache-hit != 'true' }}
+        working-directory: nuigi
+        env:
+          EMSDK: ${{ github.workspace }}/nuigi/emsdk
+        run: ./build.exe sdl3-wasm
+
+      - name: Compile nprof build tool
+        working-directory: nprof
+        run: nim c -o:build.exe build.nim
+
+      - name: Build nprof with wasm
+        working-directory: nprof
+        env:
+          EMSDK: ${{ github.workspace }}/nuigi/emsdk
+        run: ./build.exe wasm
+
+      - name: Stage GitHub Pages artifact
+        run: |
+          New-Item -ItemType Directory -Force -Path pages | Out-Null
+          Copy-Item nprof/build/nprof.html pages/index.html
+          Copy-Item nprof/build/nprof.js pages/
+          Copy-Item nprof/build/nprof.wasm pages/
+          Copy-Item nprof/build/favicon.ico pages/
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
