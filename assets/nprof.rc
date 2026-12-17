@@ -1,0 +1,3 @@
+// Embeds the application icon so Explorer and the taskbar show it for the exe.
+// Regenerate the .ico with `nimble icon`.
+1 ICON "nprof.ico"

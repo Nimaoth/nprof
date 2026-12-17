@@ -1,0 +1,9 @@
+bin/
+nimcache/
+.nev-session
+sessions/
+.vs/
+nprof.lnk
+nprof.code-workspace
+build.exe
+build
